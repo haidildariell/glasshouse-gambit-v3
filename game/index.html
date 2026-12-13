@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1280">
+<title>Glasshouse Gambit — Botanical Roguelike Deckbuilder</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0a2e35;font-family:Georgia,'Times New Roman',serif;color:#fff8e7;overflow:hidden}
+#app{position:relative;width:1280px;height:720px;margin:0 auto;overflow:hidden}
+.scene{position:absolute;inset:0;width:100%;height:100%}
+.hud{position:relative;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;
+  padding:8px 16px 4px;background:linear-gradient(rgba(6,38,34,.92),rgba(6,38,34,.72));border-bottom:3px solid #e8c85a}
+.hud-title{font-size:21px;font-weight:bold;letter-spacing:1px;color:#ffe9a3}
+.hud-stat{font-size:15px;background:rgba(255,248,231,.12);padding:4px 10px;border-radius:14px}
+.hud-hp{width:210px}
+.mute{margin-left:auto;background:#14532d;color:#fff;border:2px solid #7fc96b;border-radius:14px;padding:4px 12px;cursor:pointer;font:inherit;font-size:13px}
+.relic-row{width:100%;display:flex;gap:6px;flex-wrap:wrap;padding-bottom:5px}
+.relic{font-size:12.5px;background:rgba(242,177,52,.22);border:1px solid #f2b134;border-radius:11px;padding:2px 9px}
+.dim{opacity:.75}
+.hpbar{position:relative;height:19px;background:rgba(0,0,0,.55);border:2px solid rgba(255,255,255,.65);border-radius:10px;overflow:hidden}
+.hpbar>div{height:100%;background:linear-gradient(90deg,#57b84c,#a8e063);transition:width .3s}
+.hpbar.enemy-hp>div{background:linear-gradient(90deg,#c0392b,#e8734a)}
+.hpbar span{position:absolute;inset:0;text-align:center;font-size:13px;font-weight:bold;line-height:16px;text-shadow:0 1px 2px #000}
+.stage{position:relative;z-index:4;height:calc(720px - 86px)}
+.banner{position:absolute;top:2px;left:50%;transform:translateX(-50%);z-index:9;font-size:27px;font-weight:bold;
+  background:linear-gradient(90deg,#b8326b,#e8734a,#f2b134);padding:8px 34px;border-radius:26px;
+  border:3px solid #fff3b0;box-shadow:0 6px 24px rgba(0,0,0,.5);white-space:nowrap;text-shadow:0 2px 3px rgba(0,0,0,.4)}
+.arena{display:flex;align-items:flex-end;justify-content:space-between;padding:52px 54px 0;height:338px}
+.fighter{position:relative;text-align:center;width:250px}
+.fighter .char{height:216px;filter:drop-shadow(0 8px 10px rgba(0,0,0,.35))}
+.enemy{cursor:pointer}
+.enemy .char{height:204px}
+.enemy.dead{opacity:.28;filter:grayscale(1)}
+.enemies{display:flex;gap:26px}
+.vs{font-size:34px;font-weight:bold;color:#ffe9a3;text-shadow:0 3px 6px #000;padding-bottom:110px}
+.fighter-name{font-size:18px;font-weight:bold;background:rgba(6,38,34,.85);border-radius:12px;padding:3px 8px;margin:2px 0 5px}
+.intent{position:absolute;top:-40px;left:50%;transform:translateX(-50%);z-index:12;font-size:19px;font-weight:bold;
+  padding:5px 16px;border-radius:18px;border:3px solid #fff;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.45)}
+.intent-attack{background:#c0392b}.intent-block{background:#2e6da4}.intent-buff{background:#2e7d4f}.intent-chill{background:#3a7ca5}
+.status-row{min-height:24px;display:flex;gap:5px;justify-content:center;flex-wrap:wrap;margin-top:4px}
+.status-row span{font-size:13px;font-weight:bold;background:rgba(6,38,34,.88);border:1px solid #e8c85a;border-radius:11px;padding:2px 9px}
+.floater{position:absolute;right:20px;z-index:8;font-size:27px;font-weight:bold;pointer-events:none;
+  text-shadow:0 2px 0 #000,0 0 12px rgba(0,0,0,.5);animation:floatUp 1.6s ease-out forwards}
+.floater.dmg{color:#ffd166}.floater.hurt{color:#ff6b6b}.floater.block{color:#8fd3ff}
+.floater.heal{color:#9bf59b}.floater.energy{color:#ffe97a}.floater.status{color:#d3a6ff}.floater.kill{color:#ff8fab;font-size:22px}
+@keyframes floatUp{from{transform:translateY(14px);opacity:0}25%{opacity:1}to{transform:translateY(-26px);opacity:.95}}
+.planted-panel{margin:2px 54px 0;background:rgba(20,83,45,.9);border:2px solid #7fc96b;border-radius:14px;
+  padding:7px 16px;font-size:15.5px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.planted-seed{background:#fff3d6;color:#4a3419;font-weight:bold;border-radius:12px;padding:3px 12px}
+.hand-row{display:flex;align-items:center;gap:12px;padding:8px 30px 0}
+.energy-orb{width:86px;height:86px;flex:none;border-radius:50%;text-align:center;padding-top:16px;
+  background:radial-gradient(circle at 35% 30%,#fff3b0,#f2b134 55%,#b8720f);border:4px solid #fff3d6;
+  color:#5a3a08;box-shadow:0 0 26px rgba(242,177,52,.75)}
+.energy-orb b{font-size:40px;display:block;line-height:1}
+.energy-orb small{font-size:9px;font-weight:bold;letter-spacing:0}
+.piles{display:flex;flex-direction:column;gap:5px;font-size:12px;text-align:center}
+.piles span{background:rgba(6,38,34,.88);border:1px solid #9db8a4;border-radius:10px;padding:3px 9px}
+.piles b{font-size:16px}
+.hand{display:flex;gap:11px;flex:1;justify-content:center}
+.card{position:relative;width:164px;height:186px;flex:none;border-radius:16px;cursor:pointer;font:inherit;
+  background:linear-gradient(165deg,#fff8e7,#f3e3bd);color:#3d2c14;border:5px solid var(--rarity);
+  box-shadow:0 8px 18px rgba(0,0,0,.45);padding:26px 10px 8px;display:flex;flex-direction:column;align-items:center;gap:5px;
+  transition:transform .13s}
+.card:hover:not(:disabled){transform:translateY(-14px) scale(1.04)}
+.card:disabled{opacity:.45;cursor:not-allowed}
+.card .cost{position:absolute;top:-13px;left:-13px;width:42px;height:42px;border-radius:50%;z-index:2;
+  background:radial-gradient(circle at 35% 30%,#bfe8ff,#2e6da4);border:3px solid #fff;color:#fff;
+  font-size:23px;font-weight:bold;line-height:37px;box-shadow:0 3px 9px rgba(0,0,0,.4)}
+.card-name{font-size:16.5px;font-weight:bold;line-height:1.12;text-align:center;min-height:37px;display:flex;align-items:center}
+.card-art{width:100%;height:66px;border-radius:11px;font-size:46px;line-height:62px;text-align:center;position:relative;
+  background:linear-gradient(150deg,#bfe8c9,#5aa469 60%,#2e7d4f);border:2px solid rgba(61,44,20,.35)}
+.card-art i{position:absolute;bottom:2px;right:6px;font-size:10px;font-style:normal;font-weight:bold;letter-spacing:1px;color:#fff;text-shadow:0 1px 2px #000}
+.card-text{font-size:14.5px;line-height:1.28;text-align:center;flex:1}
+.card-rarity{font-size:10.5px;font-weight:bold;letter-spacing:2px;color:#7a5c22}
+.end-turn{flex:none;width:96px;height:96px;border-radius:50%;cursor:pointer;font:inherit;font-size:19px;font-weight:bold;
+  background:radial-gradient(circle at 35% 30%,#ffb3ab,#c0392b 60%,#7c1d12);color:#fff;border:4px solid #ffd9d4;
+  box-shadow:0 0 24px rgba(192,57,43,.7);line-height:1.25}
+.end-turn:hover{transform:scale(1.06)}
+.log{position:absolute;left:150px;bottom:2px;font-size:13.5px;background:rgba(6,38,34,.8);
+  border-radius:10px;padding:5px 12px;max-width:560px}
+.panel-stage{padding:10px 60px;text-align:center}
+.screen-title{font-size:34px;color:#ffe9a3;text-shadow:0 3px 8px rgba(0,0,0,.6);margin-bottom:8px}
+.screen-sub{font-size:17.5px;background:rgba(6,38,34,.82);display:inline-block;border-radius:14px;padding:7px 20px;margin-bottom:14px}
+.big-text{font-size:20px;line-height:1.5;max-width:760px}
+.map-svg{width:1120px;height:468px;background:rgba(8,44,40,.66);border:3px solid #e8c85a;border-radius:20px}
+.edge{stroke:rgba(255,243,214,.4);stroke-width:3;stroke-dasharray:7 6}
+.edge-active{stroke:#ffd166;stroke-width:5;stroke-dasharray:none}
+.node circle{stroke:#fff8e7;stroke-width:3}
+.node-avail{cursor:pointer}
+.node-avail circle{stroke:#ffd166;stroke-width:5;filter:drop-shadow(0 0 10px #ffd166)}
+.node-done{opacity:.45}
+.node-label{fill:#fff8e7;font-size:15px;font-weight:bold}
+.floor-label{fill:#ffe9a3;font-size:14px;font-weight:bold}
+.reward-row{display:flex;gap:22px;justify-content:center;margin:16px 0 20px}
+.reward-row .card{width:196px;height:248px}
+.reward-row .card-name{font-size:19px}
+.reward-row .card-art{height:92px;font-size:58px;line-height:78px}
+.reward-row .card-text{font-size:16.5px}
+.big-btn{display:block;margin:10px auto;background:linear-gradient(#2e7d4f,#14532d);color:#fff;font:inherit;
+  font-size:19px;font-weight:bold;border:3px solid #a8e063;border-radius:18px;padding:13px 34px;cursor:pointer;
+  box-shadow:0 6px 18px rgba(0,0,0,.45)}
+.big-btn:hover:not(:disabled){transform:scale(1.04)}
+.big-btn:disabled{opacity:.45;cursor:not-allowed}
+.shop-actions{display:flex;gap:16px;justify-content:center;flex-wrap:wrap}
+.shop-actions .big-btn{margin:6px 0}
+.shop-item{text-align:center}
+.price{margin-top:8px;font-size:17px;font-weight:bold;background:rgba(6,38,34,.88);border-radius:12px;padding:4px 10px}
+.title-stage{display:flex;align-items:center;justify-content:center;gap:30px;height:720px}
+.title-card{text-align:center;background:rgba(6,38,34,.86);border:4px solid #e8c85a;border-radius:28px;
+  padding:34px 48px;max-width:820px;box-shadow:0 18px 50px rgba(0,0,0,.55)}
+.title-card h1{font-size:66px;line-height:1.05;color:#ffe9a3;letter-spacing:2px;text-shadow:0 4px 0 #7a4a2b}
+.tagline{font-size:20px;line-height:1.5;margin:16px 0}
+.how{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:18px 0;font-size:16.5px}
+.how span{background:rgba(255,248,231,.12);border-radius:13px;padding:9px}
+.start-btn{font-size:22px;padding:16px 40px}
+.title-chars .char{height:380px}
+/* compact stage pass: keep every HUD, card and map floor inside 1280x720 */
+.combat .status-row{min-height:22px}
+.panel-stage .screen-sub{margin-bottom:9px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
